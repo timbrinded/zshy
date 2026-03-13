@@ -5,6 +5,7 @@ import glob from "fast-glob";
 import { table } from "table";
 import * as ts from "typescript";
 import { type BuildContext, compileProject } from "./compile.js";
+import { compileProjectWithTsgo } from "./compile-tsgo.js";
 import {
   detectConfigIndentation,
   findConfigPath,
@@ -24,6 +25,7 @@ interface RawConfig {
   bin?: Record<string, string> | string | null;
   cjs?: boolean | null;
   conditions?: Record<string, "esm" | "cjs" | "src">;
+  experimentalUseTsGo?: boolean;
   tsconfig?: string; // optional path to tsconfig.json file
   noEdit?: boolean;
 }
@@ -33,6 +35,7 @@ interface NormalizedConfig {
   bin: Record<string, string> | string | null;
   conditions: Record<string, "esm" | "cjs" | "src">;
   cjs: boolean;
+  experimentalUseTsGo: boolean;
   tsconfig: string;
   noEdit: boolean;
 }
@@ -253,6 +256,11 @@ Examples:
         process.exit(1);
       }
     }
+
+    if (rawConfig.experimentalUseTsGo !== undefined && typeof rawConfig.experimentalUseTsGo !== "boolean") {
+      log.error(`❌ Invalid "experimentalUseTsGo" key in package.json#/${CONFIG_KEY}, expected boolean`);
+      process.exit(1);
+    }
   } else if (typeof pkgJson[CONFIG_KEY] === "undefined") {
     log.error(`❌ Missing "${CONFIG_KEY}" key in package.json`);
     process.exit(1);
@@ -276,6 +284,7 @@ Examples:
   const config = { ...rawConfig } as NormalizedConfig;
 
   // Normalize boolean options
+  config.experimentalUseTsGo ??= false;
   config.noEdit ??= false;
 
   // Normalize cjs property
@@ -299,6 +308,13 @@ Examples:
   if (config.cjs === false && pkgJson.type !== "module") {
     log.error(
       `❌ CJS is disabled (cjs: false) but package.json#/type is not set to "module". When disabling CommonJS builds, you must set "type": "module" in your package.json.`
+    );
+    process.exit(1);
+  }
+
+  if (config.experimentalUseTsGo && config.cjs !== false) {
+    log.error(
+      '❌ "experimentalUseTsGo" currently supports ESM-only builds. Set "cjs": false to enable the tsgo backend.'
     );
     process.exit(1);
   }
@@ -701,19 +717,79 @@ Examples:
     warningCount: 0,
   };
 
+  const compilerBackend = config.experimentalUseTsGo ? "tsgo" : "tsc";
+  if (!isSilent && config.experimentalUseTsGo) {
+    log.info("Using compiler backend: tsgo (experimental)");
+  }
+
   // Check if CJS should be skipped
   const skipCjs = config.cjs === false;
 
-  // CJS
-  if (!skipCjs) {
+  if (compilerBackend === "tsgo") {
     if (!isSilent) {
-      log.info(`Building CJS...${isTypeModule ? ` (rewriting .ts -> .cjs/.d.cts)` : ``}`);
+      log.info("Skipping CJS build (experimentalUseTsGo requires cjs: false)");
+      log.info("Building ESM with tsgo...");
+    }
+
+    await compileProjectWithTsgo(
+      {
+        configPath: tsconfigPath,
+        compilerOptions: {
+          ...tsconfigJson,
+          module: ts.ModuleKind.ESNext,
+          moduleResolution: ts.ModuleResolutionKind.Bundler,
+          outDir,
+        },
+        dryRun: isDryRun,
+        entryPoints: uniqueEntryPoints,
+        outDir,
+        pkgJsonDir,
+        rootDir,
+        verbose: isVerbose,
+      },
+      buildContext
+    );
+  } else {
+    // CJS
+    if (!skipCjs) {
+      if (!isSilent) {
+        log.info(`Building CJS...${isTypeModule ? ` (rewriting .ts -> .cjs/.d.cts)` : ``}`);
+      }
+      await compileProject(
+        {
+          configPath: tsconfigPath,
+          ext: isTypeModule ? "cjs" : "js",
+          format: "cjs",
+          verbose: isVerbose,
+          dryRun: isDryRun,
+          pkgJsonDir,
+          rootDir,
+          cjsInterop: isCjsInterop,
+          compilerOptions: {
+            ...tsconfigJson,
+            module: ts.ModuleKind.CommonJS,
+            moduleResolution: ts.ModuleResolutionKind.Node10,
+            outDir,
+          },
+        },
+        uniqueEntryPoints,
+        buildContext
+      );
+    } else {
+      if (!isSilent) {
+        log.info("Skipping CJS build (cjs: false)");
+      }
+    }
+
+    // ESM
+    if (!isSilent) {
+      log.info(`Building ESM...${isTypeModule ? `` : ` (rewriting .ts -> .mjs/.d.mts)`}`);
     }
     await compileProject(
       {
         configPath: tsconfigPath,
-        ext: isTypeModule ? "cjs" : "js",
-        format: "cjs",
+        ext: isTypeModule ? "js" : "mjs",
+        format: "esm",
         verbose: isVerbose,
         dryRun: isDryRun,
         pkgJsonDir,
@@ -721,44 +797,15 @@ Examples:
         cjsInterop: isCjsInterop,
         compilerOptions: {
           ...tsconfigJson,
-          module: ts.ModuleKind.CommonJS,
-          moduleResolution: ts.ModuleResolutionKind.Node10,
+          module: ts.ModuleKind.ESNext,
+          moduleResolution: ts.ModuleResolutionKind.Bundler,
           outDir,
         },
       },
       uniqueEntryPoints,
       buildContext
     );
-  } else {
-    if (!isSilent) {
-      log.info("Skipping CJS build (cjs: false)");
-    }
   }
-
-  // ESM
-  if (!isSilent) {
-    log.info(`Building ESM...${isTypeModule ? `` : ` (rewriting .ts -> .mjs/.d.mts)`}`);
-  }
-  await compileProject(
-    {
-      configPath: tsconfigPath,
-      ext: isTypeModule ? "js" : "mjs",
-      format: "esm",
-      verbose: isVerbose,
-      dryRun: isDryRun,
-      pkgJsonDir,
-      rootDir,
-      cjsInterop: isCjsInterop,
-      compilerOptions: {
-        ...tsconfigJson,
-        module: ts.ModuleKind.ESNext,
-        moduleResolution: ts.ModuleResolutionKind.Bundler,
-        outDir,
-      },
-    },
-    uniqueEntryPoints,
-    buildContext
-  );
 
   ///////////////////////////////////
   ///      copy asset entrypoints  ///

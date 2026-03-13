@@ -1,6 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const require = createRequire(import.meta.url);
+const tsxPackageJsonPath = require.resolve("tsx/package.json");
+const tsxPackageJson = JSON.parse(readFileSync(tsxPackageJsonPath, "utf-8")) as { bin: string };
+const tsxBin = path.resolve(path.dirname(tsxPackageJsonPath), tsxPackageJson.bin);
 
 describe("zshy with different tsconfig configurations", () => {
   beforeEach(() => {
@@ -69,8 +76,7 @@ describe("zshy with different tsconfig configurations", () => {
         args.push("--dry-run");
       }
 
-      const result = spawnSync("tsx", args, {
-        shell: true,
+      const result = spawnSync(process.execPath, [tsxBin, ...args], {
         encoding: "utf8",
         timeout: 30000, // Increase timeout for CI
         cwd: opts.cwd, // Use relative path that works in CI
@@ -173,6 +179,50 @@ describe("zshy with different tsconfig configurations", () => {
     expect(snapshot).toMatchSnapshot();
   });
 
+  it("should not write files during dry-run when tsgo uses a separate declarationDir", () => {
+    const cwd = process.cwd() + "/test/experimental-tsgo";
+    const distDir = cwd + "/dist";
+    const typesDir = cwd + "/types";
+
+    rmSync(distDir, { recursive: true, force: true });
+    rmSync(typesDir, { recursive: true, force: true });
+
+    runZshyWithTsconfig("tsconfig.json", {
+      dryRun: true,
+      cwd,
+    });
+
+    expect(existsSync(distDir)).toBe(false);
+    expect(existsSync(typesDir)).toBe(false);
+  });
+
+  it("should build esm-only packages with tsgo when experimentalUseTsGo is enabled", () => {
+    const cwd = process.cwd() + "/test/experimental-tsgo";
+    const distDir = cwd + "/dist";
+    const typesDir = cwd + "/types";
+    const packageJsonPath = cwd + "/package.json";
+    const originalPackageJson = readFileSync(packageJsonPath, "utf-8");
+
+    rmSync(distDir, { recursive: true, force: true });
+    rmSync(typesDir, { recursive: true, force: true });
+
+    try {
+      const snapshot = runZshyWithTsconfig("tsconfig.json", {
+        dryRun: false,
+        cwd,
+      });
+
+      expect(readFileSync(distDir + "/index.js", "utf-8")).toContain('from "./util.js"');
+      expect(readFileSync(typesDir + "/index.d.ts", "utf-8")).toContain('from "./util.js"');
+      expect(existsSync(distDir + "/data.json")).toBe(true);
+      expect(snapshot).toMatchSnapshot();
+    } finally {
+      writeFileSync(packageJsonPath, originalPackageJson);
+      rmSync(distDir, { recursive: true, force: true });
+      rmSync(typesDir, { recursive: true, force: true });
+    }
+  });
+
   it("should copy exports to jsr.json when jsr.json exists", () => {
     const snapshot = runZshyWithTsconfig("tsconfig.json", {
       dryRun: false,
@@ -192,7 +242,7 @@ describe("zshy with different tsconfig configurations", () => {
   it("should support bin without exports (should not overwrite existing exports)", () => {
     const cwd = process.cwd() + "/test/bin";
     const packageJsonPath = cwd + "/package.json";
-    
+
     // Read original exports field
     const originalPackageJson = JSON.parse(readFileSync(packageJsonPath, "utf-8"));
     const originalExports = originalPackageJson.exports;
@@ -205,10 +255,10 @@ describe("zshy with different tsconfig configurations", () => {
     // Verify exports were not modified
     const newPackageJson = JSON.parse(readFileSync(packageJsonPath, "utf-8"));
     expect(newPackageJson.exports).toEqual(originalExports);
-    
+
     // Verify bin was updated
     expect(newPackageJson.bin).toBe("./dist/cli.cjs");
-    
+
     expect(snapshot).toMatchSnapshot();
   });
 

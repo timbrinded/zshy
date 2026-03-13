@@ -1,5 +1,105 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`zshy with different tsconfig configurations > should build esm-only packages with tsgo when experimentalUseTsGo is enabled 1`] = `
+{
+  "exitCode": 0,
+  "stderr": "",
+  "stdout": "╔═══════════════════════════════════════════════╗
+   ║ zshy » the bundler-free TypeScript build tool ║
+   ╚═══════════════════════════════════════════════╝
+»  Starting build...
+»  Verbose mode enabled
+»  Detected package manager: <pm>
+»  Build will fail only on errors (default)
+»  Detected project root: <root>/test/experimental-tsgo
+»  Reading package.json from ./package.json
+»  Parsed zshy config: {
+     "exports": {
+       ".": "./src/index.ts"
+     },
+     "cjs": false,
+     "experimentalUseTsGo": true
+   }
+»  Reading tsconfig from ./tsconfig.json
+»  Determining entrypoints...
+   ╔══════════════════════════╤════════════════╗
+   ║ Subpath                  │ Entrypoint     ║
+   ╟──────────────────────────┼────────────────╢
+   ║ "test-experimental-tsgo" │ ./src/index.ts ║
+   ╚══════════════════════════╧════════════════╝
+»  Resolved build paths:
+   ╔════════════════╤═══════════════╗
+   ║ Location       │ Resolved path ║
+   ╟────────────────┼───────────────╢
+   ║ rootDir        │ ./src         ║
+   ║ outDir         │ ./dist        ║
+   ║ declarationDir │ ./types       ║
+   ╚════════════════╧═══════════════╝
+»  Package is an ES module (package.json#/type is "module")
+»  Cleaning up outDir...
+»  Resolved entrypoints: [
+     "./src/index.ts"
+   ]
+»  Resolved compilerOptions: {
+     "lib": [
+       "lib.esnext.d.ts"
+     ],
+     "target": "ES2020",
+     "module": "ESNext",
+     "moduleResolution": "Bundler",
+     "moduleDetection": 2,
+     "allowJs": true,
+     "declaration": true,
+     "jsx": 4,
+     "allowImportingTsExtensions": true,
+     "rewriteRelativeImportExtensions": true,
+     "verbatimModuleSyntax": false,
+     "noEmit": false,
+     "strict": true,
+     "skipLibCheck": true,
+     "noFallthroughCasesInSwitch": true,
+     "noUncheckedIndexedAccess": true,
+     "esModuleInterop": true,
+     "forceConsistentCasingInFileNames": true,
+     "noUnusedLocals": true,
+     "noUnusedParameters": false,
+     "noPropertyAccessFromIndexSignature": false,
+     "sourceMap": false,
+     "declarationMap": false,
+     "resolveJsonModule": true,
+     "noImplicitOverride": true,
+     "noImplicitThis": true,
+     "outDir": "<root>/test/experimental-tsgo/dist",
+     "declarationDir": "<root>/test/experimental-tsgo/types",
+     "types": [
+       "node"
+     ],
+     "emitDeclarationOnly": false,
+     "composite": false
+   }
+»  Using compiler backend: tsgo (experimental)
+»  Skipping CJS build (experimentalUseTsGo requires cjs: false)
+»  Building ESM with tsgo...
+»  Writing files (5 total)...
+     ./dist/data.json
+     ./dist/index.js
+     ./dist/util.js
+     ./types/index.d.ts
+     ./types/util.d.ts
+»  Updating package.json...
+»  Setting "main": "./dist/index.cjs"
+»  Setting "module": "./dist/index.js"
+»  Setting "types": "./types/index.d.ts"
+»  Setting "exports": {
+     ".": {
+       "types": "./types/index.d.ts",
+       "default": "./dist/index.js"
+     }
+   }
+»  Build complete!",
+}
+`;
+
 exports[`zshy with different tsconfig configurations > should copy exports to jsr.json when jsr.json exists 1`] = `
 {
   "exitCode": 0,

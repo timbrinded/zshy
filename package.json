@@ -5,6 +5,7 @@
   "description": "Gold-standard build tool for TypeScript libraries",
   "keywords": [
     "typescript",
+    "tsgo",
     "build-tool",
     "compiler",
     "dual-package",
@@ -39,15 +40,22 @@
     "@types/node": "latest",
     "@types/react": "^19.1.8",
     "@types/semver": "^7.7.0",
+    "@typescript/native-preview": "7.0.0-dev.20260313.1",
+    "my-pkg": "link:./test",
     "react": "^19.1.0",
     "semver": "^7.7.2",
     "tsx": "^4.20.3",
     "typescript": "^5.8.3",
-    "vitest": "^2.1.5",
-    "my-pkg": "link:./test"
+    "vitest": "^2.1.5"
   },
   "peerDependencies": {
+    "@typescript/native-preview": "*",
     "typescript": ">5.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@typescript/native-preview": {
+      "optional": true
+    }
   },
   "dependencies": {
     "arg": "^5.0.2",

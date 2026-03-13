@@ -53,7 +53,7 @@ export const createExtensionRewriteTransformer =
                 node.modifiers,
                 node.importClause,
                 ts.factory.createStringLiteral(newText),
-                node.assertClause
+                node.attributes ?? node.assertClause
               );
             } else if (isExport) {
               return ts.factory.updateExportDeclaration(
@@ -62,7 +62,7 @@ export const createExtensionRewriteTransformer =
                 node.isTypeOnly,
                 node.exportClause,
                 ts.factory.createStringLiteral(newText),
-                node.assertClause
+                node.attributes ?? node.assertClause
               );
             } else if (isDynamicImport) {
               return ts.factory.updateCallExpression(node, node.expression, node.typeArguments, [
@@ -98,7 +98,7 @@ export const createExtensionRewriteTransformer =
                 node.modifiers,
                 node.importClause,
                 ts.factory.createStringLiteral(newText),
-                node.assertClause
+                node.attributes ?? node.assertClause
               );
             } else if (isExport) {
               return ts.factory.updateExportDeclaration(
@@ -107,7 +107,7 @@ export const createExtensionRewriteTransformer =
                 node.isTypeOnly,
                 node.exportClause,
                 ts.factory.createStringLiteral(newText),
-                node.assertClause
+                node.attributes ?? node.assertClause
               );
             } else if (isDynamicImport) {
               return ts.factory.updateCallExpression(node, node.expression, node.typeArguments, [

@@ -773,6 +773,32 @@ When `noEdit` is enabled, `zshy` will build your files but will not write to `pa
 
 <br />
 
+### Can I use `tsgo` instead of `tsc`?
+
+Experimental support is available for a narrow subset of projects. Add the `experimentalUseTsGo` flag to your `package.json#/zshy` config:
+
+```jsonc
+{
+  "zshy": {
+    "exports": "./src/index.ts",
+    "cjs": false,
+    "experimentalUseTsGo": true
+  }
+}
+```
+
+Current limitations:
+
+- Only ESM-only builds are supported (`"cjs": false`)
+- `package.json#/type` must be `"module"`
+- `compilerOptions.paths` and `compilerOptions.baseUrl` are not supported yet
+- Non-JSON asset imports are not supported yet
+- Source maps are not supported yet
+
+`zshy` will use the `tsgo` CLI from `@typescript/native-preview`, so install that package alongside `typescript` when enabling the flag.
+
+<br />
+
 ### Is it fast?
 
 Not really. It uses `tsc` to typecheck your codebase, which is a lot slower than using a bundler that strips types. That said:
